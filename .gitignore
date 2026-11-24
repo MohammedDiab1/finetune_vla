@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+minivla/checkpoints/
+outputs/
+runs/
+checkpoints/
+.venv/
+MUJOCO_LOG.TXT
+minivla/assets/

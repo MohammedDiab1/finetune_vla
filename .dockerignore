@@ -1,0 +1,9 @@
+.git
+__pycache__
+*.pyc
+minivla/checkpoints
+outputs
+runs
+MUJOCO_LOG.TXT
+minivla/assets
+docs

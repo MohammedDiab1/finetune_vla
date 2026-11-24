@@ -1,0 +1,72 @@
+# Builds the Docker image on GitHub's servers, runs the full demo inside it, and checks the results.
+#
+#   push to "docker-test"  build and test only (use this before updating main)
+#   push to "main"       build, test, then publish the image to GitHub's container registry:
+#                          ghcr.io/mohammeddiab1/finetune_vla:latest   (for Intel/AMD and Apple-silicon machines)
+#
+# You can also start it by hand from the repository's Actions tab ("Run workflow").
+name: docker
+
+on:
+  push:
+    branches: [main, docker-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: finetune-vla:test
+
+      - name: Run the demo inside the image
+        run: |
+          mkdir -p out
+          docker run --rm -v "$PWD/out:/app/minivla/checkpoints" finetune-vla:test | tee run.log
+
+      - name: Check the results
+        run: bash scripts/check_results.sh run.log
+
+      - name: Keep the output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-output
+          path: |
+            run.log
+            out/rollouts.mp4
+
+      # Publishing happens only on main, and only after the test above has passed.
+      - name: Set up emulation for the Apple-silicon (arm64) build
+        if: github.ref == 'refs/heads/main'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Log in to GitHub's container registry
+        if: github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the image
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/mohammeddiab1/finetune_vla:latest

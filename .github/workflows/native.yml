@@ -1,0 +1,54 @@
+# Runs the demo directly on a real Linux machine and a real Mac (no Docker), the way a user would:
+#   ./setup.sh, then ./run.sh, then checks the results and records a video of the robot.
+# Runs on the "docker-test" branch, and by hand from the Actions tab ("Run workflow").
+# Note: for private repositories, macOS minutes count ten times against the free allowance.
+name: native
+
+on:
+  push:
+    branches: [docker-test]
+  workflow_dispatch:
+
+jobs:
+  demo:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Linux rendering libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1-mesa-dri xvfb
+
+      - name: Set up (./setup.sh)
+        run: ./setup.sh
+
+      - name: Run the demo (./run.sh)
+        run: ./run.sh --no-show | tee run.log
+
+      - name: Check the results
+        run: bash scripts/check_results.sh run.log
+
+      - name: Record the robot to a video (./run.sh watch --record)
+        run: ./run.sh watch --record rollouts.mp4
+
+      - name: Open MuJoCo's viewer on a virtual screen
+        if: runner.os == 'Linux'
+        run: xvfb-run -a ./run.sh watch --slow 0
+
+      - name: Keep the output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-${{ matrix.os }}
+          path: |
+            run.log
+            rollouts.mp4

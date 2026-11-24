@@ -1,0 +1,8 @@
+# For the MuJoCo demo (minivla/) and recipes/strategies.py.
+# Each real model has its own environment: see scripts/models/*.sh.
+torch>=2.2
+peft>=0.10
+mujoco>=3.1
+numpy
+imageio-ffmpeg     # writes the video when there is no screen (Docker)
+pillow             # labels on that video
